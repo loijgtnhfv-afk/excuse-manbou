@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   SITUATIONS,
+  TONES,
   type Situation,
   type Tone,
   generateExcuses,
   generateOne,
   getQuickSorry,
   situationLabel as labelOf,
+  toneLabel as toneLabelOf,
 } from "@/lib/excuses";
 import {
   type SavedExcuse,
@@ -16,12 +18,12 @@ import {
   clearHistory,
   getFavorites,
   getHistory,
-  isFavorite,
   makeId,
   removeFavorite,
   removeHistory,
   toggleFavorite,
 } from "@/lib/storage";
+import { downloadBlob, renderExcuseImage } from "@/lib/render";
 
 type Tab = "generate" | "history" | "favorites";
 
@@ -48,6 +50,9 @@ function useCopy() {
   return { copied, copy };
 }
 
+const TONE_INDEX: Record<Tone, number> = { keigo: 0, normal: 1, frank: 2 };
+const TONE_BY_INDEX: Tone[] = ["keigo", "normal", "frank"];
+
 export default function Page() {
   const [tab, setTab] = useState<Tab>("generate");
   const [situation, setSituation] = useState<Situation>("late");
@@ -58,6 +63,7 @@ export default function Page() {
   const [rolling, setRolling] = useState(false);
   const [history, setHistory] = useState<SavedExcuse[]>([]);
   const [favorites, setFavorites] = useState<SavedExcuse[]>([]);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const { copied, copy } = useCopy();
 
   useEffect(() => {
@@ -125,6 +131,23 @@ export default function Page() {
     setFavorites(removeFavorite(id));
   };
 
+  const handleDownload = async (item: SavedExcuse) => {
+    setDownloadingId(item.id);
+    try {
+      const blob = await renderExcuseImage({
+        text: item.text,
+        situationLabel: labelOf(item.situation, item.customLabel),
+        toneLabel: toneLabelOf(item.tone),
+      });
+      downloadBlob(blob, `excuse-${Date.now()}.png`);
+    } catch (e) {
+      alert("画像の書き出しに失敗しました…");
+      console.error(e);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   const currentSituationLabel = useMemo(
     () => labelOf(situation, customLabel),
     [situation, customLabel]
@@ -149,7 +172,7 @@ export default function Page() {
         <nav className="mb-6 grid grid-cols-3 gap-1 rounded-cushion bg-white/60 p-1 backdrop-blur-sm">
           {(
             [
-              { id: "generate"  as Tab, label: "✨ 生成"     },
+              { id: "generate"  as Tab, label: "✨ 生成" },
               { id: "history"   as Tab, label: `🕘 履歴 ${history.length || ""}` },
               { id: "favorites" as Tab, label: `⭐ お気に入り ${favorites.length || ""}` },
             ]
@@ -234,34 +257,41 @@ export default function Page() {
               )}
             </section>
 
-            {/* トーン切替 */}
+            {/* トーンスライダー */}
             <section className="mb-6 rounded-cushion bg-white/70 p-5 shadow-softer backdrop-blur-sm fade-in">
-              <h2 className="mb-3 text-sm font-bold text-softink">トーン</h2>
-              <div className="grid grid-cols-2 gap-2 rounded-cushion bg-white/60 p-1">
-                {(
-                  [
-                    { id: "keigo" as const, label: "敬語（上司向け）",     emoji: "🧑‍💼" },
-                    { id: "frank" as const, label: "フランク（グルチャ）", emoji: "💬" },
-                  ]
-                ).map((t) => {
-                  const active = t.id === tone;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTone(t.id)}
-                      className={[
-                        "rounded-cushion px-3 py-3 text-sm font-medium transition",
-                        active
-                          ? "bg-gradient-to-r from-coral to-sakura text-white shadow-soft"
-                          : "text-softink hover:bg-white",
-                      ].join(" ")}
-                    >
-                      <span className="mr-1">{t.emoji}</span>
-                      {t.label}
-                    </button>
-                  );
-                })}
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-softink">トーン</h2>
+                <span className="text-xs font-bold text-coral">
+                  {TONES.find((t) => t.id === tone)?.emoji}{" "}
+                  {TONES.find((t) => t.id === tone)?.label}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={2}
+                step={1}
+                value={TONE_INDEX[tone]}
+                onChange={(e) => setTone(TONE_BY_INDEX[Number(e.target.value)])}
+                aria-label="トーン調整"
+                className="manbou-slider w-full"
+              />
+              <div className="mt-2 flex justify-between text-[11px] text-softink/70">
+                {TONES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTone(t.id)}
+                    className={[
+                      "rounded-cushion px-2 py-1 transition",
+                      tone === t.id
+                        ? "font-bold text-coral"
+                        : "hover:text-softink",
+                    ].join(" ")}
+                  >
+                    {t.emoji} {t.short}
+                  </button>
+                ))}
               </div>
             </section>
 
@@ -329,13 +359,15 @@ export default function Page() {
                     index={i}
                     copied={!!copied[item.id]}
                     fav={favorites.some((f) => f.id === item.id)}
+                    downloading={downloadingId === item.id}
                     onCopy={() => copy(item.id, item.text)}
                     onReroll={() => handleReroll(i)}
                     onToggleFav={() => handleToggleFav(item)}
+                    onDownload={() => handleDownload(item)}
                   />
                 ))}
                 <p className="pt-2 text-center text-xs text-softink/60">
-                  カード右下の🎲で1枚だけ振り直しもできるよ。
+                  カード下の🎲で1枚だけ振り直し、🖼️でPNG書き出しできるよ。
                 </p>
               </section>
             )}
@@ -349,9 +381,11 @@ export default function Page() {
             actionLabel="削除"
             favIds={favorites.map((f) => f.id)}
             copied={copied}
+            downloadingId={downloadingId}
             onCopy={(it) => copy(it.id, it.text)}
             onRemove={handleRemoveHistory}
             onToggleFav={handleToggleFav}
+            onDownload={handleDownload}
             footer={
               history.length > 0 && (
                 <button
@@ -373,9 +407,11 @@ export default function Page() {
             actionLabel="外す"
             favIds={favorites.map((f) => f.id)}
             copied={copied}
+            downloadingId={downloadingId}
             onCopy={(it) => copy(it.id, it.text)}
             onRemove={handleRemoveFav}
             onToggleFav={handleToggleFav}
+            onDownload={handleDownload}
           />
         )}
 
@@ -392,17 +428,21 @@ function ResultCard({
   index,
   copied,
   fav,
+  downloading,
   onCopy,
   onReroll,
   onToggleFav,
+  onDownload,
 }: {
   item: SavedExcuse;
   index: number;
   copied: boolean;
   fav: boolean;
+  downloading: boolean;
   onCopy: () => void;
   onReroll: () => void;
   onToggleFav: () => void;
+  onDownload: () => void;
 }) {
   return (
     <article
@@ -444,7 +484,15 @@ function ResultCard({
       <p className="whitespace-pre-wrap text-sm leading-relaxed text-softink">
         {item.text}
       </p>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onDownload}
+          disabled={downloading}
+          className="rounded-cushion bg-white/80 px-3 py-1.5 text-xs font-bold text-softink/80 hover:bg-cream disabled:opacity-60"
+        >
+          {downloading ? "書き出し中…" : "🖼️ 画像で保存"}
+        </button>
         <button
           type="button"
           onClick={onReroll}
@@ -463,9 +511,11 @@ function SavedList({
   actionLabel,
   favIds,
   copied,
+  downloadingId,
   onCopy,
   onRemove,
   onToggleFav,
+  onDownload,
   footer,
 }: {
   items: SavedExcuse[];
@@ -473,9 +523,11 @@ function SavedList({
   actionLabel: string;
   favIds: string[];
   copied: Record<string, boolean>;
+  downloadingId: string | null;
   onCopy: (it: SavedExcuse) => void;
   onRemove: (id: string) => void;
   onToggleFav: (it: SavedExcuse) => void;
+  onDownload: (it: SavedExcuse) => void;
   footer?: React.ReactNode;
 }) {
   if (items.length === 0) {
@@ -490,6 +542,7 @@ function SavedList({
       {items.map((it) => {
         const fav = favIds.includes(it.id);
         const isCopied = !!copied[it.id];
+        const isDownloading = downloadingId === it.id;
         return (
           <article
             key={it.id}
@@ -498,7 +551,7 @@ function SavedList({
             <header className="mb-2 flex items-center justify-between text-xs text-softink/60">
               <span>
                 {labelOf(it.situation, it.customLabel)} ・{" "}
-                {it.tone === "keigo" ? "敬語" : "フランク"} ・{" "}
+                {toneLabelOf(it.tone)} ・{" "}
                 {new Date(it.createdAt).toLocaleString("ja-JP", {
                   month: "2-digit",
                   day: "2-digit",
@@ -520,13 +573,21 @@ function SavedList({
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-softink">
               {it.text}
             </p>
-            <div className="mt-3 flex justify-end gap-2">
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => onRemove(it.id)}
                 className="rounded-cushion bg-white/80 px-3 py-1.5 text-xs font-bold text-softink/60 hover:bg-cream"
               >
                 {actionLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => onDownload(it)}
+                disabled={isDownloading}
+                className="rounded-cushion bg-white/80 px-3 py-1.5 text-xs font-bold text-softink/80 hover:bg-cream disabled:opacity-60"
+              >
+                {isDownloading ? "書き出し中…" : "🖼️ 画像"}
               </button>
               <button
                 type="button"

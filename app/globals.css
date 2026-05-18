@@ -58,3 +58,42 @@ body {
 .pop {
   animation: pop 0.32s ease-out both;
 }
+
+/* トーンスライダー */
+.manbou-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #ffd9c7 0%,
+    #ffb8a3 50%,
+    #ffd3e0 100%
+  );
+  outline: none;
+}
+.manbou-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #ff9a8b;
+  box-shadow: 0 4px 12px -2px rgba(255, 154, 139, 0.55);
+  cursor: pointer;
+  transition: transform 0.1s ease-out;
+}
+.manbou-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+}
+.manbou-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #ff9a8b;
+  box-shadow: 0 4px 12px -2px rgba(255, 154, 139, 0.55);
+  cursor: pointer;
+}
