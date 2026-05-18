@@ -23,7 +23,13 @@ import {
   removeHistory,
   toggleFavorite,
 } from "@/lib/storage";
-import { downloadBlob, renderExcuseImage } from "@/lib/render";
+import {
+  CARD_THEMES,
+  type CardTheme,
+  downloadBlob,
+  renderExcuseImage,
+} from "@/lib/render";
+import ManbouSvg from "@/components/ManbouSvg";
 
 type Tab = "generate" | "history" | "favorites";
 
@@ -64,6 +70,7 @@ export default function Page() {
   const [history, setHistory] = useState<SavedExcuse[]>([]);
   const [favorites, setFavorites] = useState<SavedExcuse[]>([]);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [cardTheme, setCardTheme] = useState<CardTheme>("cream");
   const { copied, copy } = useCopy();
 
   useEffect(() => {
@@ -138,8 +145,9 @@ export default function Page() {
         text: item.text,
         situationLabel: labelOf(item.situation, item.customLabel),
         toneLabel: toneLabelOf(item.tone),
+        theme: cardTheme,
       });
-      downloadBlob(blob, `excuse-${Date.now()}.png`);
+      downloadBlob(blob, `excuse-${cardTheme}-${Date.now()}.png`);
     } catch (e) {
       alert("画像の書き出しに失敗しました…");
       console.error(e);
@@ -157,7 +165,9 @@ export default function Page() {
     <main className="min-h-screen px-5 pb-24 pt-10 sm:px-8">
       <div className="mx-auto max-w-2xl">
         <header className="mb-6 text-center fade-in">
-          <div className="mb-2 text-5xl">🐟</div>
+          <div className="mx-auto mb-1 manbou-float">
+            <ManbouSvg size={144} />
+          </div>
           <h1 className="text-3xl font-bold tracking-wide text-softink sm:text-4xl">
             言い訳まんぼう
           </h1>
@@ -349,6 +359,31 @@ export default function Page() {
 
             {!rolling && results.length > 0 && (
               <section className="space-y-4">
+                <div className="rounded-cushion bg-white/70 p-4 shadow-softer backdrop-blur-sm">
+                  <h3 className="mb-2 text-xs font-bold text-softink">
+                    🎨 画像保存のテーマ
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {CARD_THEMES.map((t) => {
+                      const active = cardTheme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setCardTheme(t.id)}
+                          className={[
+                            "rounded-cushion px-3 py-1.5 text-xs font-bold transition",
+                            active
+                              ? "bg-coral text-white shadow-soft"
+                              : "bg-white/80 text-softink hover:bg-white",
+                          ].join(" ")}
+                        >
+                          {t.emoji} {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <h2 className="text-sm font-bold text-softink">
                   できたよ。気に入ったのを選んでね。
                 </h2>

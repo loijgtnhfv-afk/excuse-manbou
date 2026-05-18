@@ -1,0 +1,26 @@
+{
+  "name": "言い訳まんぼう",
+  "short_name": "まんぼう",
+  "description": "そっと差し出す謝罪・言い訳ジェネレーター",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF7EC",
+  "theme_color": "#FF9A8B",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "maskable"
+    }
+  ]
+}
