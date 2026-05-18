@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Zen_Maru_Gothic } from "next/font/google";
 import "./globals.css";
+import CapacitorBoot from "@/components/CapacitorBoot";
 
 const zenMaru = Zen_Maru_Gothic({
   subsets: ["latin"],
@@ -42,17 +43,7 @@ export default function RootLayout({
     <html lang="ja" className={zenMaru.variable}>
       <body>
         {children}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function () {
-                  navigator.serviceWorker.register('/sw.js').catch(function(){});
-                });
-              }
-            `,
-          }}
-        />
+        <CapacitorBoot />
       </body>
     </html>
   );

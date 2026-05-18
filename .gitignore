@@ -8,3 +8,8 @@ build/
 next-env.d.ts
 .vercel
 *.tsbuildinfo
+
+# Capacitor native projects (run `npm run cap:add:ios` / `:android` locally to generate)
+ios/
+android/
+.capacitor/
