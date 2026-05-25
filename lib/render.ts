@@ -343,7 +343,49 @@ export async function renderExcuseImage(opts: RenderOpts): Promise<Blob> {
   });
 }
 
-export function downloadBlob(blob: Blob, filename: string): void {
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function isNative(): boolean {
+  return typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.();
+}
+
+async function nativeSaveAndShare(blob: Blob, filename: string, title: string) {
+  const [{ Filesystem, Directory }, { Share }] = await Promise.all([
+    import("@capacitor/filesystem"),
+    import("@capacitor/share"),
+  ]);
+  const data = await blobToBase64(blob);
+  const written = await Filesystem.writeFile({
+    path: filename,
+    data,
+    directory: Directory.Cache,
+  });
+  try {
+    await Share.share({
+      title,
+      text: "言い訳まんぼうで作りました",
+      files: [written.uri],
+      dialogTitle: "シェアする",
+    });
+  } catch (err) {
+    // ユーザーがキャンセル等 — ファイルは Cache に残っている
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/cancel/i.test(msg)) throw err;
+  }
+}
+
+function webDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -352,4 +394,21 @@ export function downloadBlob(blob: Blob, filename: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export async function saveOrShareBlob(
+  blob: Blob,
+  filename: string,
+  title = "言い訳カード"
+): Promise<void> {
+  if (isNative()) {
+    await nativeSaveAndShare(blob, filename, title);
+    return;
+  }
+  webDownload(blob, filename);
+}
+
+/** @deprecated use saveOrShareBlob */
+export function downloadBlob(blob: Blob, filename: string): void {
+  webDownload(blob, filename);
 }

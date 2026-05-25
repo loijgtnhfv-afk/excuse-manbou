@@ -26,9 +26,10 @@ import {
 import {
   CARD_THEMES,
   type CardTheme,
-  downloadBlob,
   renderExcuseImage,
+  saveOrShareBlob,
 } from "@/lib/render";
+import { tapLight, tapMedium, tapSuccess } from "@/lib/haptics";
 import ManbouSvg from "@/components/ManbouSvg";
 
 type Tab = "generate" | "history" | "favorites";
@@ -81,6 +82,7 @@ export default function Page() {
   const handleGenerate = () => {
     if (rolling) return;
     setRolling(true);
+    void tapMedium();
     const items: SavedExcuse[] = generateExcuses(
       situation,
       tone,
@@ -98,10 +100,12 @@ export default function Page() {
       setResults(items);
       setHistory(addHistory(items));
       setRolling(false);
+      void tapSuccess();
     }, 520);
   };
 
   const handleReroll = (idx: number) => {
+    void tapLight();
     const text = generateOne(situation, tone, detail, customLabel);
     const fresh: SavedExcuse = {
       id: makeId(),
@@ -116,6 +120,7 @@ export default function Page() {
   };
 
   const handleQuickSorry = async () => {
+    void tapMedium();
     const text = getQuickSorry(tone);
     await copy("quick", text);
   };
@@ -140,6 +145,7 @@ export default function Page() {
 
   const handleDownload = async (item: SavedExcuse) => {
     setDownloadingId(item.id);
+    void tapLight();
     try {
       const blob = await renderExcuseImage({
         text: item.text,
@@ -147,7 +153,11 @@ export default function Page() {
         toneLabel: toneLabelOf(item.tone),
         theme: cardTheme,
       });
-      downloadBlob(blob, `excuse-${cardTheme}-${Date.now()}.png`);
+      await saveOrShareBlob(
+        blob,
+        `excuse-${cardTheme}-${Date.now()}.png`,
+        "言い訳カード"
+      );
     } catch (e) {
       alert("画像の書き出しに失敗しました…");
       console.error(e);
@@ -192,7 +202,7 @@ export default function Page() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setTab(t.id)}
+                onClick={() => { void tapLight(); setTab(t.id); }}
                 className={[
                   "rounded-cushion px-2 py-2 text-xs font-bold transition sm:text-sm",
                   active
